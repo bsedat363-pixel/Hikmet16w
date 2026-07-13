@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Şeyma & Hikmet | Düğün Anı Galerisi</title>
+
+<!-- ================================================================
+     KURULUM NOTU (bunu okuyup aşağıdaki FIREBASE_CONFIG kısmını
+     kendi bilgilerinizle doldurmanız gerekiyor - sayfanın en altına
+     bakın, "AYARLAR" başlığı altında Türkçe anlatılıyor)
+   ================================================================ -->
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;1,500&family=Great+Vibes&family=Montserrat:wght@300;500;600&display=swap" rel="stylesheet">
+
+<style>
+  :root{
+    --cream:#faf3ee;
+    --blush:#e7b8bf;
+    --rose-deep:#a8586b;
+    --burgundy:#5c2a34;
+    --gold:#c8a15a;
+    --ink:#3a2a2e;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    min-height:100vh;
+    background:
+      radial-gradient(circle at 15% 10%, rgba(232,184,191,0.35), transparent 40%),
+      radial-gradient(circle at 85% 90%, rgba(200,161,90,0.25), transparent 45%),
+      var(--cream);
+    font-family:'Montserrat', sans-serif;
+    color:var(--ink);
+    display:flex;
+    align-items:flex-start;
+    justify-content:center;
+    padding:40px 16px 80px;
+  }
+
+  .card{
+    width:100%;
+    max-width:560px;
+    background:#fffdfb;
+    border-radius:22px;
+    box-shadow:0 20px 60px rgba(92,42,52,0.15);
+    overflow:hidden;
+    border:1px solid rgba(200,161,90,0.25);
+  }
+
+  .header{
+    text-align:center;
+    padding:38px 24px 26px;
+    background:linear-gradient(180deg, rgba(232,184,191,0.35), rgba(232,184,191,0));
+    position:relative;
+  }
+  .monogram{
+    font-family:'Great Vibes', cursive;
+    font-size:58px;
+    color:var(--rose-deep);
+    line-height:1;
+    margin-bottom:6px;
+  }
+  .header h1{
+    font-family:'Cormorant Garamond', serif;
+    font-weight:600;
+    font-size:26px;
+    letter-spacing:1.5px;
+    margin:6px 0 4px;
+    color:var(--burgundy);
+  }
+  .header p{
+    font-size:12.5px;
+    letter-spacing:2px;
+    text-transform:uppercase;
+    color:var(--gold);
+    margin:0;
+  }
+  .divider{
+    width:60px;height:1px;background:var(--gold);
+    margin:16px auto 0;opacity:0.6;
+  }
+
+  .body{padding:8px 30px 30px;}
+
+  .lead{
+    font-family:'Cormorant Garamond', serif;
+    font-style:italic;
+    font-size:18px;
+    text-align:center;
+    color:var(--rose-deep);
+    margin:18px 0 26px;
+    line-height:1.5;
+  }
+
+  .upload-box{
+    border:1.5px dashed rgba(168,88,107,0.4);
+    border-radius:16px;
+    padding:24px 18px;
+    text-align:center;
+    background:rgba(232,184,191,0.08);
+  }
+
+  input[type=file]{
+    display:none;
+  }
+  .file-label{
+    display:inline-block;
+    padding:11px 22px;
+    border-radius:30px;
+    border:1.5px solid var(--rose-deep);
+    color:var(--rose-deep);
+    font-size:13px;
+    letter-spacing:0.5px;
+    cursor:pointer;
+    transition:.2s;
+    background:#fff;
+  }
+  .file-label:hover{background:var(--blush); color:#fff;}
+
+  #fileList{
+    margin-top:12px;
+    font-size:12.5px;
+    color:var(--ink);
+    opacity:0.75;
+    word-break:break-word;
+  }
+
+  .send-btn{
+    margin-top:22px;
+    width:100%;
+    border:none;
+    cursor:pointer;
+    padding:15px 20px;
+    border-radius:34px;
+    font-family:'Montserrat',sans-serif;
+    font-weight:600;
+    font-size:14.5px;
+    letter-spacing:0.5px;
+    color:#fff;
+    background:linear-gradient(120deg, var(--rose-deep), var(--gold));
+    box-shadow:0 10px 24px rgba(168,88,107,0.35);
+    transition: transform .15s ease, box-shadow .15s ease;
+  }
+  .send-btn:hover{ transform:translateY(-2px); box-shadow:0 14px 28px rgba(168,88,107,0.45); }
+  .send-btn:disabled{opacity:.6; cursor:not-allowed; transform:none;}
+  .send-btn .fl{margin:0 6px;}
+
+  .progress-wrap{
+    margin-top:16px;height:6px;border-radius:6px;background:rgba(168,88,107,0.15);
+    overflow:hidden; display:none;
+  }
+  .progress-bar{height:100%;width:0%;background:linear-gradient(90deg,var(--rose-deep),var(--gold));}
+
+  .thanks{
+    display:none;
+    text-align:center;
+    margin-top:22px;
+    padding:20px;
+    border-radius:14px;
+    background:rgba(200,161,90,0.12);
+    color:var(--burgundy);
+    font-family:'Cormorant Garamond', serif;
+    font-size:18px;
+  }
+  .thanks .big{ font-family:'Great Vibes', cursive; font-size:30px; display:block; margin-bottom:6px;}
+
+  .err{
+    display:none;color:#a03; text-align:center; font-size:12.5px; margin-top:12px;
+  }
+
+  .footer-link{
+    text-align:center;
+    margin-top:34px;
+    font-size:11.5px;
+    letter-spacing:1px;
+    color:rgba(58,42,46,0.45);
+  }
+  .footer-link button{
+    background:none;border:none;color:var(--gold);
+    text-decoration:underline;cursor:pointer;font-size:11.5px;
+    letter-spacing:1px;font-family:'Montserrat',sans-serif;
+  }
+
+  /* ---- modal ---- */
+  .overlay{
+    position:fixed;inset:0;background:rgba(58,42,46,0.55);
+    display:none;align-items:center;justify-content:center;padding:20px;z-index:50;
+  }
+  .modal{
+    background:#fffdfb;border-radius:18px;max-width:340px;width:100%;
+    padding:30px 26px;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,0.3);
+  }
+  .modal h3{font-family:'Cormorant Garamond',serif;color:var(--burgundy);margin:0 0 14px;}
+  .modal input[type=password]{
+    width:100%;padding:12px 14px;border-radius:10px;
+    border:1.5px solid rgba(168,88,107,0.35);font-size:14px;margin-bottom:12px;
+    outline:none;
+  }
+  .modal input[type=password]:focus{border-color:var(--rose-deep);}
+  .modal .row{display:flex;gap:10px;}
+  .modal button.primary{
+    flex:1;border:none;padding:11px;border-radius:24px;color:#fff;
+    background:linear-gradient(120deg,var(--rose-deep),var(--gold));cursor:pointer;font-weight:600;
+  }
+  .modal button.secondary{
+    flex:1;border:1.5px solid rgba(168,88,107,0.4);padding:11px;border-radius:24px;
+    background:#fff;color:var(--rose-deep);cursor:pointer;
+  }
+
+  /* ---- gallery view ---- */
+  #galleryView{display:none;}
+  .gal-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;}
+  .gal-header h2{font-family:'Cormorant Garamond',serif;color:var(--burgundy);font-size:20px;margin:0;}
+  .lock-btn{
+    border:1px solid rgba(168,88,107,0.4);background:#fff;color:var(--rose-deep);
+    padding:7px 14px;border-radius:20px;font-size:12px;cursor:pointer;
+  }
+  .qr-box{
+    text-align:center;background:rgba(232,184,191,0.12);border-radius:14px;padding:18px;margin-bottom:22px;
+  }
+  .qr-box img{border-radius:10px;border:6px solid #fff;box-shadow:0 6px 18px rgba(0,0,0,0.12);}
+  .qr-box p{font-size:12px;color:var(--rose-deep);margin:10px 0 0;}
+  .grid{
+    display:grid;grid-template-columns:1fr 1fr;gap:10px;
+  }
+  .grid .item{
+    border-radius:10px;overflow:hidden;background:#000;aspect-ratio:1/1;
+  }
+  .grid .item img, .grid .item video{width:100%;height:100%;object-fit:cover;display:block;}
+  .empty{
+    text-align:center;color:rgba(58,42,46,0.5);font-size:13px;padding:30px 0;font-family:'Cormorant Garamond',serif;
+  }
+</style>
+</head>
+<body>
+
+<div class="card">
+
+  <!-- ================= UPLOAD VIEW (QR kodu bu sayfaya açılır) ================= -->
+  <div id="uploadView">
+    <div class="header">
+      <div class="monogram">Ş &amp; H</div>
+      <h1>Şeyma &amp; Hikmet</h1>
+      <p>Düğün Anı Galerisi</p>
+      <div class="divider"></div>
+    </div>
+    <div class="body">
+      <p class="lead">Bugünü bizimle paylaştığınız için teşekkür ederiz.<br>Çektiğiniz fotoğraf ve videoları bizimle paylaşır mısınız? 🌸</p>
+
+      <div class="upload-box">
+        <label class="file-label" for="fileInput">📷 Fotoğraf / Video Seç</label>
+        <input type="file" id="fileInput" accept="image/*,video/*" multiple>
+        <div id="fileList"></div>
+
+        <div class="progress-wrap" id="progressWrap"><div class="progress-bar" id="progressBar"></div></div>
+
+        <button class="send-btn" id="sendBtn" disabled>
+          <span class="fl">🌷</span>Anıyı Gönder<span class="fl">🌷</span>
+        </button>
+        <div class="err" id="errMsg"></div>
+      </div>
+
+      <div class="thanks" id="thanksMsg">
+        <span class="big">Teşekkürler!</span>
+        Anınız güvenle bize ulaştı.<br>Bu günü unutulmaz kıldığınız için teşekkür ederiz.
+      </div>
+
+      <div class="footer-link">
+        <button id="openLoginBtn">Gelin &amp; Damat Girişi</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= GALLERY VIEW (sadece şifre girilince görünür) ================= -->
+  <div id="galleryView">
+    <div class="header">
+      <div class="monogram">Ş &amp; H</div>
+      <h1>Anı Galerisi</h1>
+      <p>Sadece Gelin &amp; Damat Görebilir</p>
+      <div class="divider"></div>
+    </div>
+    <div class="body">
+      <div class="gal-header">
+        <h2>Paylaşılan Anılar</h2>
+        <button class="lock-btn" id="lockBtn">🔒 Kilitle</button>
+      </div>
+
+      <div class="qr-box">
+        <img id="qrImg" width="180" height="180" alt="QR Kod">
+        <p>Bu kare kodu davetlilerinizle paylaşın</p>
+      </div>
+
+      <div class="grid" id="galleryGrid"></div>
+      <div class="empty" id="emptyMsg">Henüz paylaşılan anı yok.</div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ================= ŞİFRE MODALİ ================= -->
+<div class="overlay" id="loginOverlay">
+  <div class="modal">
+    <h3>Gelin &amp; Damat Girişi</h3>
+    <input type="password" id="pwInput" placeholder="Şifre">
+    <div class="err" id="pwErr" style="margin-bottom:10px;">Şifre hatalı, tekrar deneyin.</div>
+    <div class="row">
+      <button class="secondary" id="cancelLoginBtn">Vazgeç</button>
+      <button class="primary" id="confirmLoginBtn">Gir</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* =========================================================================
+   AYARLAR
+   =========================================================================
+   1) Bu site fotoğraf/videoları BİR YERDE (bulutta) saklamak zorunda,
+      çünkü düz bir HTML dosyası tek başına farklı telefonlardan gelen
+      yüklemeleri birbirine bağlayamaz. Bunun için ücretsiz Firebase
+      (Google) kullanıyoruz - kredi kartı istemez, ücretsiz kotası bu iş
+      için fazlasıyla yeterlidir.
+
+   2) Kurulum (5 dakika):
+      a) https://console.firebase.google.com adresine gidin, ücretsiz
+         hesabınızla "Add project" ile yeni bir proje oluşturun.
+      b) Sol menüden "Build > Firestore Database" ı açın, "Create database"
+         deyip "Test mode" ile başlatın (kimlik doğrulama istemeden çalışır).
+      c) Sol menüden "Build > Storage" ı açın, "Get started" deyip
+         yine test/varsayılan kurallarla ilerleyin.
+      d) Proje ayarları (dişli ikonu) > "Your apps" > "</>" (Web) simgesine
+         tıklayıp bir web app kaydedin. Size verilen firebaseConfig
+         nesnesini kopyalayıp aşağıdaki FIREBASE_CONFIG yerine yapıştırın.
+      e) Bu index.html dosyasını bir hosting'e koyun (en kolayı: Firebase
+         Hosting, ya da Netlify sürükle-bırak). Siteniz yayınlanınca
+         QR kod otomatik olarak o adrese işaret edecek (galeri
+         ekranındaki QR, sayfanın kendi adresini gösterir).
+
+   3) Şifre: "203seyma16hikmet" - sadece galeriyi görüntülemek için,
+      tarayıcı tarafında kontrol edilir (basit bir korumadır, çok gizli
+      bir bilgi için kullanılmamalıdır).
+   ========================================================================= */
+
+  const FIREBASE_CONFIG = {
+    apiKey: "BURAYA_API_KEY",
+    authDomain: "BURAYA_PROJE.firebaseapp.com",
+    projectId: "BURAYA_PROJE",
+    storageBucket: "BURAYA_PROJE.appspot.com",
+    messagingSenderId: "BURAYA_ID",
+    appId: "BURAYA_APP_ID"
+  };
+
+  const GALLERY_PASSWORD = "203seyma16hikmet";
+
+  let db, storage, firebaseReady = false;
+  try{
+    firebase.initializeApp(FIREBASE_CONFIG);
+    db = firebase.firestore();
+    storage = firebase.storage();
+    firebaseReady = true;
+  }catch(e){
+    console.error("Firebase başlatılamadı - FIREBASE_CONFIG bilgilerini doldurdunuz mu?", e);
+  }
+
+  // ---------- UPLOAD ----------
+  const fileInput = document.getElementById('fileInput');
+  const fileList = document.getElementById('fileList');
+  const sendBtn = document.getElementById('sendBtn');
+  const progressWrap = document.getElementById('progressWrap');
+  const progressBar = document.getElementById('progressBar');
+  const thanksMsg = document.getElementById('thanksMsg');
+  const errMsg = document.getElementById('errMsg');
+
+  let selectedFiles = [];
+
+  fileInput.addEventListener('change', () => {
+    selectedFiles = Array.from(fileInput.files);
+    fileList.textContent = selectedFiles.length
+      ? selectedFiles.length + " dosya seçildi"
+      : "";
+    sendBtn.disabled = selectedFiles.length === 0;
+    thanksMsg.style.display = 'none';
+    errMsg.style.display = 'none';
+  });
+
+  sendBtn.addEventListener('click', async () => {
+    if(!firebaseReady){
+      errMsg.textContent = "Site henüz yapılandırılmadı (FIREBASE_CONFIG boş). Site sahibiyle iletişime geçin.";
+      errMsg.style.display = 'block';
+      return;
+    }
+    if(selectedFiles.length === 0) return;
+
+    sendBtn.disabled = true;
+    errMsg.style.display = 'none';
+    progressWrap.style.display = 'block';
+
+    try{
+      let done = 0;
+      for(const file of selectedFiles){
+        const path = 'anilar/' + Date.now() + '_' + Math.random().toString(36).slice(2) + '_' + file.name;
+        const ref = storage.ref().child(path);
+        await new Promise((resolve, reject) => {
+          const task = ref.put(file);
+          task.on('state_changed',
+            snap => {
+              const pct = (snap.bytesTransferred / snap.totalBytes) * 100;
+              progressBar.style.width = pct + '%';
+            },
+            reject,
+            async () => {
+              const url = await ref.getDownloadURL();
+              await db.collection('anilar').add({
+                url,
+                type: file.type.startsWith('video') ? 'video' : 'image',
+                createdAt: firebase.firestore.FieldValue.serverTimestamp()
+              });
+              resolve();
+            }
+          );
+        });
+        done++;
+        progressBar.style.width = (done/selectedFiles.length*100) + '%';
+      }
+
+      // Yükleme tamamlandı - kullanıcıya galeri gösterilmez, sadece teşekkür mesajı
+      fileInput.value = '';
+      selectedFiles = [];
+      fileList.textContent = '';
+      progressWrap.style.display = 'none';
+      progressBar.style.width = '0%';
+      thanksMsg.style.display = 'block';
+    }catch(e){
+      console.error(e);
+      progressWrap.style.display = 'none';
+      errMsg.textContent = "Yükleme sırasında bir hata oldu, lütfen tekrar deneyin.";
+      errMsg.style.display = 'block';
+    }
+    sendBtn.disabled = false;
+  });
+
+  // ---------- LOGIN / GALLERY ----------
+  const uploadView = document.getElementById('uploadView');
+  const galleryView = document.getElementById('galleryView');
+  const loginOverlay = document.getElementById('loginOverlay');
+  const pwInput = document.getElementById('pwInput');
+  const pwErr = document.getElementById('pwErr');
+
+  document.getElementById('openLoginBtn').addEventListener('click', () => {
+    loginOverlay.style.display = 'flex';
+    pwInput.value = '';
+    pwErr.style.display = 'none';
+    setTimeout(()=>pwInput.focus(), 50);
+  });
+  document.getElementById('cancelLoginBtn').addEventListener('click', () => {
+    loginOverlay.style.display = 'none';
+  });
+  document.getElementById('confirmLoginBtn').addEventListener('click', tryLogin);
+  pwInput.addEventListener('keydown', (e) => { if(e.key === 'Enter') tryLogin(); });
+
+  function tryLogin(){
+    if(pwInput.value === GALLERY_PASSWORD){
+      loginOverlay.style.display = 'none';
+      uploadView.style.display = 'none';
+      galleryView.style.display = 'block';
+      loadGallery();
+      loadQr();
+    } else {
+      pwErr.style.display = 'block';
+    }
+  }
+
+  document.getElementById('lockBtn').addEventListener('click', () => {
+    galleryView.style.display = 'none';
+    uploadView.style.display = 'block';
+  });
+
+  function loadQr(){
+    const url = window.location.href.split('#')[0].split('?')[0];
+    document.getElementById('qrImg').src =
+      'https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=' + encodeURIComponent(url);
+  }
+
+  async function loadGallery(){
+    const grid = document.getElementById('galleryGrid');
+    const emptyMsg = document.getElementById('emptyMsg');
+    grid.innerHTML = '';
+    if(!firebaseReady){
+      emptyMsg.textContent = 'Site henüz yapılandırılmadı (FIREBASE_CONFIG boş).';
+      emptyMsg.style.display = 'block';
+      return;
+    }
+    try{
+      const snap = await db.collection('anilar').orderBy('createdAt','desc').get();
+      if(snap.empty){
+        emptyMsg.style.display = 'block';
+        return;
+      }
+      emptyMsg.style.display = 'none';
+      snap.forEach(doc => {
+        const d = doc.data();
+        const item = document.createElement('div');
+        item.className = 'item';
+        if(d.type === 'video'){
+          item.innerHTML = '<video src="'+d.url+'" controls playsinline></video>';
+        } else {
+          item.innerHTML = '<img src="'+d.url+'" loading="lazy">';
+        }
+        grid.appendChild(item);
+      });
+    }catch(e){
+      console.error(e);
+      emptyMsg.textContent = 'Galeri yüklenirken hata oldu.';
+      emptyMsg.style.display = 'block';
+    }
+  }
+</script>
+</body>
+</html>
